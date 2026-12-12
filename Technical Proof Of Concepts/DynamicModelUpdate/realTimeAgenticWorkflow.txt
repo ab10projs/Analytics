@@ -1,0 +1,388 @@
+-------------------
+agentic_system/
+│
+├── .env
+├── ai_agent.py
+├── anomaly_detector.py
+├── market_tools.py
+├── policy_engine.py
+├── action_engine.py
+├── verification_agent.py
+└── main.py
+-------------------
+
+------------------- # ai_agent.py ------------------- start
+
+import os
+from typing import Literal
+
+from anthropic import Anthropic
+from pydantic import BaseModel
+
+
+# ============================================================
+# 1. Anthropic Client
+# ============================================================
+
+client = Anthropic(
+    api_key=os.environ["ANTHROPIC_API_KEY"]
+)
+
+
+# ============================================================
+# 2. Agent Instructions
+# ============================================================
+
+SYSTEM_PROMPT = """
+You are a market anomaly investigation agent.
+
+Your responsibility is to investigate market anomalies
+and recommend an appropriate action.
+
+You MUST NOT directly execute trades or modify systems.
+
+You may:
+
+- investigate historical market behaviour
+- investigate strategy performance
+- investigate current risk
+- identify possible market regime changes
+- recommend strategy parameter changes
+- recommend reducing exposure
+- recommend disabling a strategy when justified
+
+You must respect these constraints:
+
+1. Never recommend exceeding risk limits.
+2. Never recommend changing execution controls.
+3. Never recommend leverage changes.
+4. If evidence is insufficient, return HOLD.
+5. Recommendations must contain measurable justification.
+6. Confidence must be between 0 and 1.
+7. Do not invent data that has not been provided.
+"""
+
+
+# ============================================================
+# 3. Structure of the Agent's Decision
+# ============================================================
+
+class AgentDecision(BaseModel):
+
+    decision: Literal[
+        "HOLD",
+        "CHANGE_PARAMETER",
+        "DISABLE_STRATEGY",
+        "REDUCE_EXPOSURE"
+    ]
+
+    confidence: float
+
+    reason: str
+
+    parameter: str | None = None
+
+    current_value: float | None = None
+
+    recommended_value: float | None = None
+
+    duration_minutes: int | None = None
+
+    risk_level: Literal[
+        "LOW",
+        "MEDIUM",
+        "HIGH"
+    ]
+
+
+# ============================================================
+# 4. Market Event
+# ============================================================
+
+class MarketEvent(BaseModel):
+
+    symbol: str
+
+    event_type: str
+
+    volatility: float
+
+    normal_volatility: float
+
+    z_score: float
+
+    volume_ratio: float
+
+
+# ============================================================
+# 5. Ask Claude to Investigate the Event
+# ============================================================
+
+def investigate_anomaly(event: MarketEvent) -> AgentDecision:
+
+    user_prompt = f"""
+A market anomaly has been detected.
+
+Market information:
+
+Symbol:
+{event.symbol}
+
+Event:
+{event.event_type}
+
+Current volatility:
+{event.volatility}
+
+Normal volatility:
+{event.normal_volatility}
+
+Z-score:
+{event.z_score}
+
+Volume ratio:
+{event.volume_ratio}
+
+Investigate this anomaly.
+
+Determine:
+
+1. Whether action is required.
+2. What action should be taken.
+3. Your confidence.
+4. The evidence supporting the decision.
+5. The appropriate risk level.
+
+If the available information is insufficient,
+return HOLD.
+"""
+
+    response = client.messages.parse(
+        model="claude-sonnet-5",
+        max_tokens=1000,
+        system=SYSTEM_PROMPT,
+        messages=[
+            {
+                "role": "user",
+                "content": user_prompt
+            }
+        ],
+        output_format=AgentDecision
+    )
+
+    return response.parsed_output
+
+
+# ============================================================
+# 6. Test the Agent
+# ============================================================
+
+if __name__ == "__main__":
+
+    test_event = MarketEvent(
+        symbol="NIFTY",
+        event_type="VOLATILITY_SPIKE",
+        volatility=0.031,
+        normal_volatility=0.012,
+        z_score=3.8,
+        volume_ratio=2.7
+    )
+
+    decision = investigate_anomaly(test_event)
+
+    print("\nAI AGENT DECISION")
+    print("=================")
+
+    print("Decision:",
+          decision.decision)
+
+    print("Confidence:",
+          decision.confidence)
+
+    print("Reason:",
+          decision.reason)
+
+    print("Parameter:",
+          decision.parameter)
+
+    print("Current value:",
+          decision.current_value)
+
+    print("Recommended value:",
+          decision.recommended_value)
+
+    print("Duration:",
+          decision.duration_minutes)
+
+    print("Risk:",
+          decision.risk_level)
+------------------- # ai_agent.py ------------------- end
+
+------------------- # anomaly_detector.py ---------------------- start
+
+from ai_agent import MarketEvent
+
+
+def detect_anomaly(row):
+
+    if (
+        row["volatility"] > row["normal_volatility"] * 2.5
+        and row["z_score"] > 3
+    ):
+
+        return MarketEvent(
+            symbol=row["symbol"],
+            event_type="VOLATILITY_SPIKE",
+            volatility=row["volatility"],
+            normal_volatility=row["normal_volatility"],
+            z_score=row["z_score"],
+            volume_ratio=row["volume_ratio"]
+        )
+
+    return None
+
+------------------- # anomaly_detector.py ---------------------- end
+
+------------------- # .env ------------------------- start
+# pip install anthropic python-dotenv pydantic 
+
+import os
+
+from dotenv import load_dotenv
+from anthropic import Anthropic
+
+load_dotenv()
+
+client = Anthropic(
+    api_key=os.environ["ANTHROPIC_API_KEY"]
+)
+------------------- # .env ------------------------- end
+
+-------------------- # market_tools.py ----------------- start
+def get_recent_market_data(symbol: str, minutes: int) -> dict:
+
+    # In reality this would query Redis/Polars/Parquet
+    return {
+        "symbol": symbol,
+        "minutes": minutes,
+        "return": -0.018,
+        "volatility": 0.031,
+        "volume_ratio": 2.7,
+        "price_change": -1.8,
+    }
+
+
+def get_strategy_performance(strategy: str) -> dict:
+
+    return {
+        "strategy": strategy,
+        "today_pnl": -125000,
+        "last_30m_pnl": -78000,
+        "win_rate": 0.38,
+        "drawdown": 0.024,
+    }
+
+
+def get_current_risk() -> dict:
+
+    return {
+        "gross_exposure": 0.61,
+        "net_exposure": 0.14,
+        "max_allowed_exposure": 0.80,
+        "risk_status": "NORMAL",
+    }
+-------------------- # market_tools.py ----------------- end
+
+-------------------- # policy_engine.py ----------------- start
+MAX_EXPOSURE = 0.80
+MAX_PARAMETER_CHANGE = 0.30
+
+
+def validate(decision, current_risk):
+
+    if decision.decision == "HOLD":
+        return False, "No action requested"
+
+    if decision.confidence < 0.75:
+        return False, "Confidence too low"
+
+    if current_risk["gross_exposure"] >= MAX_EXPOSURE:
+        return False, "Risk limit reached"
+
+    if decision.current_value is not None:
+        change = abs(
+            decision.recommended_value -
+            decision.current_value
+        )
+
+        if change > MAX_PARAMETER_CHANGE:
+            return False, "Parameter change too large"
+
+    return True, "Approved"
+-------------------- # policy_engine.py ----------------- end
+
+----------------------- # action_engine.py ---------------- start
+def execute(decision):
+
+    if decision.decision == "CHANGE_PARAMETER":
+
+        print(
+            f"Changing {decision.parameter} "
+            f"from {decision.current_value} "
+            f"to {decision.recommended_value}"
+        )
+
+        # Update configuration/service here
+
+        return {
+            "status": "SUCCESS",
+            "action": "CHANGE_PARAMETER",
+            "parameter": decision.parameter,
+            "old_value": decision.current_value,
+            "new_value": decision.recommended_value
+        }
+
+    return {
+        "status": "NO_ACTION"
+    }
+----------------------- # action_engine.py ---------------- end
+
+----------------------- # verification_agent.py ----------- start
+def verify_action(decision, action_result):
+
+    response = client.messages.create(
+
+        model="claude-sonnet-5",
+
+        max_tokens=500,
+
+        system="""
+        You are a verification agent.
+
+        Verify whether the executed action matches
+        the approved decision.
+
+        Do not propose a new action.
+        Only verify the existing action.
+        """,
+
+        messages=[
+            {
+                "role": "user",
+                "content": f"""
+                APPROVED DECISION:
+
+                {decision}
+
+                EXECUTION RESULT:
+
+                {action_result}
+
+                Determine whether the execution was successful.
+                """
+            }
+        ]
+    )
+
+    return response
+----------------------- # verification_agent.py ----------- end
