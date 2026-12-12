@@ -111,11 +111,46 @@ df['calccoreGlu']= df['coreGlu'].apply(
     # lambda row: (-(row-90)**2 +660 -row**1.1 )/55
 )
 
+df['calccoreGluLin']= df['coreGlu'].apply(
+    lambda row:  (row)*0
+)
+
+df['calccoreGluNonLin']= df['coreGlu'].apply(
+    lambda row:  (row-80)**1.67
+)
+
+figcaclCoreGlu = px.scatter(
+    df,
+    x=df["coreGlu"],
+    y=[ df["calccoreGluLin"], df["calccoreGluNonLin"] ],
+    title="figcaclCoreGlu",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+figcaclCoreGlu.show()
+
+
 df['calcbinder1']= df['binder1'].apply(
     # lambda x, M=100: ((M*(3*(x/12)**2 - 2*(x/12)**3))/100)*1.2
     # linear and nonliners row: (0.1* row)   
     lambda row: (0.1* row)      + ( 0.025*row**2 - (row**3)/720 - 0.1*row) 
 )
+
+df['calcbinder1Lin']= df['binder1'].apply(
+    lambda row: (0.1* row)     
+)
+df['calcbinder1NonLin']= df['binder1'].apply(
+    lambda row: ( 0.025*row**2 - (row**3)/720 - 0.1*row)     
+)
+figcbinder = px.scatter(
+    df,
+    x=df["binder1"],
+    y=[ df["calcbinder1Lin"], df["calcbinder1NonLin"],df["calcbinder1Lin"]+ df["calcbinder1NonLin"]  ],
+    title="figcbinder",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+figcbinder.show()
+
+
 
 df['calcrelHum']= df['relHum'].apply(
     # lambda x, M=100: M * (1 - math.exp(-0.3 * (x - 40)))/50
