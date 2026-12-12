@@ -106,43 +106,70 @@ df = pd.DataFrame( {'coreGlu': coreGlu, 'binder1':binder1 , 'relHum':relHum, 'te
 
 df['calccoreGlu']= df['coreGlu'].apply(
     # lambda row: ((-(row-90)**2 +560 -row**1.1 )/75)*0.5
-    lambda row: ((-(row-90)**2  -row**1.1 )/75)*0.5
+    # lambda row: ((-(row-90)**2  -row**1.1 )/75)*0.5
+    lambda row:  (row-80)**1.67
     # lambda row: (-(row-90)**2 +660 -row**1.1 )/55
 )
 
 df['calcbinder1']= df['binder1'].apply(
-    lambda x, M=100: ((M*(3*(x/12)**2 - 2*(x/12)**3))/100)*1.2
-    # lambda x, M=100: (M*(3*(x/12)**2 - 2*(x/12)**3))/70
+    # lambda x, M=100: ((M*(3*(x/12)**2 - 2*(x/12)**3))/100)*1.2
+    # linear and nonliners row: (0.1* row)   
+    lambda row: (0.1* row)      + ( 0.025*row**2 - (row**3)/720 - 0.1*row) 
 )
 
 df['calcrelHum']= df['relHum'].apply(
-    lambda x, M=100: M * (1 - math.exp(-0.3 * (x - 40)))/50
+    # lambda x, M=100: M * (1 - math.exp(-0.3 * (x - 40)))/50
+    # linear (0.6 * (row - 40))
+    lambda row: (0.6 * (row - 40))     + (2 * (1 - np.exp(-0.3 * (row - 40))) - (0.6 * (row - 40)))
 )
 
 df['calctempr']= df['tempr'].apply(
-    lambda x, M=100: M * (1 - math.exp(-0.1 * (x + 100)))/100
+    # lambda x, M=100: M * (1 - math.exp(-0.1 * (x + 100)))/100
+    # linear (0.1 * (row + 100))  
+    lambda row: (0.1 * (row + 100))    + (1 * (1 - np.exp(-0.1 * (row + 100))) - (0.1 * (row + 100)))
 )
 
 df['calcrpm']= df['rpm'].apply(
 
-lambda x: (
-    ((120 - 0.0025 * (x - 1000)**2)/100)*.07 if x <= 100
-    else ((120 - 0.00375 * (x - 1000)**2)/100)*.07
-)
+# lambda x: (
+#     ((120 - 0.0025 * (x - 1000)**2)/100)*.07 if x <= 100
+#     else ((120 - 0.00375 * (x - 1000)**2)/100)*.07
+# )
 
-
+# linear  np.where(row <= 100, 0.0035 * row - 1.666, 0.00525 * row - 2.541)
+lambda row:  np.where(row <= 100, 0.0035 * row - 1.666, 0.00525 * row - 2.541)
++
+(np.where(row <= 100, -1.75e-6 * (row**2), -2.625e-6 * (row**2)))
 )
 
 df['calcrpmSec']= df['rpmSec'].apply(
 
-lambda x: (
-    (40 + 360 * (
-        3 * ((x - 600) / 100)**2
-        - 2 * ((x - 600) / 100)**3
-    ))/500 if x <= 700
-    else (400 + 0.4 * (x - 700)
-         - 0.02 * (x - 700)**2)/500
+# lambda x: (
+#     (40 + 360 * (
+#         3 * ((x - 600) / 100)**2
+#         - 2 * ((x - 600) / 100)**3
+#     ))/500 if x <= 700
+#     else (400 + 0.4 * (x - 700)
+#          - 0.02 * (x - 700)**2)/500
+# )
+
+
+# liner and nonlinera 
+lambda row: 
+(np.where(
+    row<=700,
+    -1.8144 * row + 388.88,
+    0.0568 * row - 19.36
+))
++
+(np.where(
+    row <= 700,
+    0.002808 * (row**2) - 1.44e-6 * (row**3),
+    -4.0e-5 * (row**2)
 )
+)
+
+
 
 )
 
@@ -158,61 +185,61 @@ dfpolar.select(pl.col(['coreGlu','binder1','relHum','tempr','rpm','rpmSec','stre
                            )
 
 
-# ##################  individual figures for sanity check ####################
-# fig1 = px.scatter(
-#     df,
-#     x=df['coreGlu'],
-#     y=df['calccoreGlu'],
-#     title="calccoreGlu",
-#     labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
-# )
-# fig1.show()
-#
-# fig2 = px.scatter(
-#     df,
-#     x=df['binder1'],
-#     y=df['calcbinder1'],
-#     title="calcbinder1",
-#     labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
-# )
-# fig2.show()
-#
-# fig3 = px.scatter(
-#     df,
-#     x=df['relHum'],
-#     y=df['calcrelHum'],
-#     title="calcrelHum",
-#     labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
-# )
-# fig3.show()
-#
-# fig4 = px.scatter(
-#     df,
-#     x=df['tempr'],
-#     y=df['calctempr'],
-#     title="calctempr",
-#     labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
-# )
-# fig4.show()
-#
-# fig5 = px.scatter(
-#     df,
-#     x=df['rpm'],
-#     y=df['calcrpm'],
-#     title="calcrpm",
-#     labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
-# )
-# fig5.show()
-#
-# fig6 = px.scatter(
-#     df,
-#     x=df['rpmSec'],
-#     y=df['calcrpmSec'],
-#     title="calcrpmSec",
-#     labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
-# )
-# fig6.show()
-# ##################  individual figures for sanity check ####################
+##################  individual figures for sanity check ####################
+fig1 = px.scatter(
+    df,
+    x=df['coreGlu'],
+    y=df['calccoreGlu'],
+    title="calccoreGlu",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+fig1.show()
+
+fig2 = px.scatter(
+    df,
+    x=df['binder1'],
+    y=df['calcbinder1'],
+    title="calcbinder1",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+fig2.show()
+
+fig3 = px.scatter(
+    df,
+    x=df['relHum'],
+    y=df['calcrelHum'],
+    title="calcrelHum",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+fig3.show()
+
+fig4 = px.scatter(
+    df,
+    x=df['tempr'],
+    y=df['calctempr'],
+    title="calctempr",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+fig4.show()
+
+fig5 = px.scatter(
+    df,
+    x=df['rpm'],
+    y=df['calcrpm'],
+    title="calcrpm",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+fig5.show()
+
+fig6 = px.scatter(
+    df,
+    x=df['rpmSec'],
+    y=df['calcrpmSec'],
+    title="calcrpmSec",
+    labels={"value": "Values", "variable": "Metric", "ser": "Ser"},
+)
+fig6.show()
+##################  individual figures for sanity check ####################
 
 ################------------------------------------------------------------------
 # ## equation
