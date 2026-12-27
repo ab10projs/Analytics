@@ -7,12 +7,15 @@ from collections import deque
 import dash
 import pandas
 from dash import Input, Output, State, dcc, html, dash_table
+from dash import Patch
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
+
 
 import pandas as pd
 import polars as pl
 import redis
+
 STREAM_NAME = "prediction_model_data"
 
 # Remove the limit on the number of displayed columns
@@ -42,23 +45,21 @@ store = deque(maxlen=50)
 df_50 = pl.DataFrame() # this is for running 50 points
 
 #### define all graphs once here and refresh will be via callback in stream_reader start
-sctActPredStrength = go.Figure(
-    data=[
-        go.Scatter(
-            x=[],
-            y=[],
-            mode="markers",
-            name="Actual Strength"
-        )
-    ]
-)
+import plotly.graph_objects as go
 
-sctActPredStrength.update_layout(
-    title="Actual and Predicted Strength",
-    xaxis_title="Index / Time",
-    yaxis_title="Strength",
-    margin=dict(l=20, r=20, t=40, b=20)
-)
+sctActPredStrength = go.Figure()
+
+sctActPredStrength.add_trace(go.Scatter(
+    x=[], y=[],
+    mode="markers",
+    name="strength"
+))
+
+sctActPredStrength.add_trace(go.Scatter(
+    x=[], y=[],
+    mode="markers",  # <-- Add this so it renders as points instead of a line
+    name="est_strength"
+))
 #### define all graphs once here and refresh will be via callback in stream_reader end
 
 def stream_reader():
@@ -94,8 +95,6 @@ def stream_reader():
                     #     print(df_30.head())
                     # else:
                     #     print("df_30 not having values")
-
-
 
         except Exception as e:
             print("Stream reader ERROR:", e)
@@ -147,17 +146,20 @@ app.index_string = '''
     Input("interval-component", "n_intervals")
 )
 def updateActPredStrgth(n_intervals):
-    # Convert Polars DataFrame to Pandas (or pass Polars Series directly)
+    patched_figure = Patch()
+    # x_data = df_50['coreGlu'].to_list()
+    x_data = list(range(len(df_50)))
 
+    # Update trace 0
 
-    # Update the x and y data of the existing trace (index 0)
-    sctActPredStrength.update_traces(
-        x=df_50['coreGlu'].to_list(),  # Replace with your specific X column if needed
-        y=df_50["strength"].to_list(),  # Matches the column spelling in your snippet
-        selector=dict(type="scatter")
-    )
+    patched_figure["data"][0]["x"] = x_data
+    patched_figure["data"][0]["y"] = df_50["strength"].to_list()
 
-    return sctActPredStrength
+    # Update trace 1
+    patched_figure["data"][1]["x"] = x_data
+    patched_figure["data"][1]["y"] = df_50["est_strength"].to_list()
+
+    return patched_figure
 ############################## function and callback end
 
 
@@ -192,7 +194,9 @@ app.layout = html.Div(
 
     dbc.Row([
         dbc.Col([
-            dcc.Graph(id="ActAndPredStrength", figure= sctActPredStrength)
+            dcc.Graph(id="ActAndPredStrength", figure= sctActPredStrength,
+                      style={"height": "300px"}
+            )
         ]),
         dbc.Col([
 
